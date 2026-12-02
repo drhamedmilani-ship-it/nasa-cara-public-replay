@@ -1,4 +1,4 @@
-name: Public CARA analytical reference replay
+name: Public CARA matched input export
 on:
   workflow_dispatch:
 permissions:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        method: [Pc2D, Nc2D, Nc3D]
+        method: [off_forced, on_forced, off_adaptive, on_adaptive]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,15 +41,12 @@ jobs:
       - name: Execute original NASA analytical wrapper
         uses: matlab-actions/run-command@v3
         with:
-          command: run_public_cases('${{ matrix.method }}')
-      - name: Summarize genuine run receipts
-        if: always()
-        run: python3 summarize_public.py '${{ matrix.method }}'
+          command: run_matched_inputs('${{ matrix.method }}')
       - name: Preserve all receipts including failures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: CARA-native-${{ matrix.method }}
+          name: CARA-matched-${{ matrix.method }}
           path: |
             results/${{ matrix.method }}/
             source_verification.json
