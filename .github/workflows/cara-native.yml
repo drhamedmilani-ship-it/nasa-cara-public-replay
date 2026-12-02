@@ -1,0 +1,57 @@
+name: Public CARA analytical reference replay
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        method: [Pc2D, Nc2D, Nc3D]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Checkout pinned NASA public source
+        uses: actions/checkout@v7
+        with:
+          repository: nasa/CARA_Analysis_Tools
+          ref: 43f0160f94d76a91805d86521c3e8fa0d09ecd68
+          path: upstream
+          lfs: false
+          persist-credentials: false
+      - name: Restore required LFS inputs if necessary and verify
+        shell: bash
+        run: |
+          git -C upstream lfs pull --include="DataFiles/TimeCons/*.mat,DistributedMatlab/Utils/**/*.mat" --exclude=""
+          python3 verify_public.py
+      - name: Install licensed MATLAB for public CI
+        uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2026a
+          products: >-
+            Statistics_and_Machine_Learning_Toolbox
+            Optimization_Toolbox
+            Aerospace_Toolbox
+          cache: false
+      - name: Execute original NASA analytical wrapper
+        uses: matlab-actions/run-command@v3
+        with:
+          command: run_public_cases('${{ matrix.method }}')
+      - name: Summarize genuine run receipts
+        if: always()
+        run: python3 summarize_public.py '${{ matrix.method }}'
+      - name: Preserve all receipts including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CARA-native-${{ matrix.method }}
+          path: |
+            results/${{ matrix.method }}/
+            source_verification.json
+          retention-days: 1
+          if-no-files-found: warn
